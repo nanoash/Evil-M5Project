@@ -1,7 +1,7 @@
-name: Build PocketSentinel native lab firmware
+name: Build PocketSentinel TinyML lab firmware
 on:
   push:
-    branches: [pocketsentinel-native-lab]
+    branches: [pocketsentinel-tinyml]
     paths:
       - 'utilities/PocketSentinelNative/**'
       - '.github/workflows/pocketsentinel-native.yml'
@@ -24,11 +24,11 @@ jobs:
       - name: Prepare app binary
         run: |
           mkdir -p output
-          cp utilities/PocketSentinelNative/.pio/build/cardputer-adv/firmware.bin output/PocketSentinel-ADV-app.bin
+          cp utilities/PocketSentinelNative/.pio/build/cardputer-adv/firmware.bin output/PocketSentinel-ADV-TinyML-app.bin
           cd output
-          sha256sum PocketSentinel-ADV-app.bin > SHA256SUMS.txt
+          sha256sum PocketSentinel-ADV-TinyML-app.bin > SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: PocketSentinel-ADV-app
+          name: PocketSentinel-ADV-TinyML-app
           path: output/
           if-no-files-found: error
