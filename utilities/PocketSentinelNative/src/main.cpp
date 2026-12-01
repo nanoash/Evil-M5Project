@@ -30,7 +30,7 @@ namespace UI {
     M5Cardputer.update();
     if (M5Cardputer.Keyboard.isPressed()) {
       auto &k=M5Cardputer.Keyboard.keysState();
-      if (k.esc || k.del || k.backspace) stopped = true;
+      if (k.tab || k.del) stopped = true;
     }
     return stopped;
   }
@@ -40,16 +40,16 @@ namespace UI {
     while (true) {
       String shown=value;
       if (secret) { shown=""; for(size_t i=0;i<value.length();++i) shown+='*'; }
-      screen(title, help+"\n\n"+shown+"\n\nEnter: confirm | Esc: cancel");
+      screen(title, help+"\n\n"+shown+"\n\nEnter: confirm | Tab: cancel");
       while (true) {
         M5Cardputer.update();
         if (M5Cardputer.Keyboard.isChange() && M5Cardputer.Keyboard.isPressed()) break;
         delay(15);
       }
       auto k=M5Cardputer.Keyboard.keysState();
-      if(k.esc) { stopped=true; return ""; }
+      if(k.tab) { stopped=true; return ""; }
       if(k.enter) return value;
-      if((k.del || k.backspace) && value.length()) value.remove(value.length()-1);
+      if(k.del && value.length()) value.remove(value.length()-1);
       for(char c:k.word) if(c>=32 && c<=126 && value.length()<80) value+=c;
     }
   }
