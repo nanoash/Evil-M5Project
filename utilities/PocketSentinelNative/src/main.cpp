@@ -4,6 +4,7 @@
 #include <HTTPClient.h>
 #include <SPI.h>
 #include <SD.h>
+#include "tiny_intent.h"
 
 // PocketSentinel native lab exercise runner. Standard Wi-Fi association and
 // a fixed canary service only. No credential guessing or exploit execution.
@@ -101,13 +102,24 @@ namespace Network {
 namespace Planner {
   enum Goal { INVALID, REACH, LOGS, ALERTS, BOTH, WIFI_ONLY };
   Goal interpret(String goal) {
-    goal.toLowerCase();
-    if(goal.indexOf("wifi")>=0 && goal.indexOf("only")>=0) return WIFI_ONLY;
-    if(goal.indexOf("full")>=0 || goal.indexOf("both")>=0) return BOTH;
-    if(goal.indexOf("alert")>=0 || goal.indexOf("detect")>=0) return ALERTS;
-    if(goal.indexOf("log")>=0) return LOGS;
-    if(goal.indexOf("reach")>=0 || goal.indexOf("firewall")>=0 || goal.indexOf("isolation")>=0) return REACH;
-    return INVALID;
+    switch(TinyIntent::infer(goal)) {
+      case 0: return REACH;
+      case 1: return LOGS;
+      case 2: return ALERTS;
+      case 3: return BOTH;
+      case 4: return WIFI_ONLY;
+      default: return INVALID;
+    }
+  }
+  const char* describe(Goal g) {
+    switch(g) {
+      case REACH: return "Canary reachability";
+      case LOGS: return "Logging exercise";
+      case ALERTS: return "Alert exercise";
+      case BOTH: return "Logging + alerts";
+      case WIFI_ONLY: return "Wi-Fi association only";
+      default: return "Unsupported";
+    }
   }
   bool action(const IPAddress &ip,const char *name) {
     if(UI::stop()) return false;
@@ -156,7 +168,7 @@ void loop() {
       UI::screen("Invalid target","Private IPv4 required."); delay(1500); return;
     }
   }
-  String confirm=UI::input("Authorized lab only","Type START to associate and run checks");
+  String confirm=UI::input("Review inferred plan",String(Planner::describe(mode))+"\nType START to run on your lab");
   if(UI::stopped || confirm!="START") return;
   Audit::run="ps-"+String((unsigned long)(esp_random()%999999999UL));
   Audit::log("run","start");
