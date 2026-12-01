@@ -5,6 +5,7 @@
 #include <SPI.h>
 #include <SD.h>
 #include "tiny_intent.h"
+#include "lab_access.h"
 
 // PocketSentinel native lab exercise runner. Standard Wi-Fi association and
 // a fixed canary service only. No credential guessing or exploit execution.
@@ -168,7 +169,20 @@ void loop() {
       UI::screen("Invalid target","Private IPv4 required."); delay(1500); return;
     }
   }
-  String confirm=UI::input("Review inferred plan",String(Planner::describe(mode))+"\nType START to run on your lab");
+  IPAddress adminIP, deviceIP;
+  String adminToken, deviceToken;
+  if(mode==Planner::BOTH) {
+    String a=UI::input("Admin lab fixture","Private IPv4 for admin-test fixture");
+    if(UI::stopped || !adminIP.fromString(a) || !LabAccess::privateIP(adminIP)) return;
+    String d=UI::input("Device lab fixture","Private IPv4 for device-test fixture");
+    if(UI::stopped || !deviceIP.fromString(d) || !LabAccess::privateIP(deviceIP)) return;
+    adminToken=UI::input("Admin fixture token","Use disposable lab token only",true);
+    if(UI::stopped || !LabAccess::validToken(adminToken)) return;
+    deviceToken=UI::input("Device fixture token","Use disposable lab token only",true);
+    if(UI::stopped || !LabAccess::validToken(deviceToken)) return;
+  }
+  String confirm=UI::input("Review inferred plan",String(Planner::describe(mode))+
+    (mode==Planner::BOTH?" + two fixture access checks":"")+"\nType START to run on your lab");
   if(UI::stopped || confirm!="START") return;
   Audit::run="ps-"+String((unsigned long)(esp_random()%999999999UL));
   Audit::log("run","start");
@@ -178,6 +192,19 @@ void loop() {
   password="";
   Audit::log("wifi",joined?"connected":"not_connected");
   String result=joined?Planner::execute(mode,ip):"Wi-Fi connection not established.";
+  if(joined && mode==Planner::BOTH && !UI::stop()) {
+    UI::screen("Admin fixture","One designated access attempt");
+    auto admin=LabAccess::request(adminIP,LabAccess::ADMIN_FIXTURE,adminToken);
+    Audit::log("admin_fixture",LabAccess::label(admin));
+    result=String("Admin: ")+LabAccess::label(admin);
+    if(!UI::stop()) {
+      UI::screen("Device fixture","One designated access attempt");
+      auto device=LabAccess::request(deviceIP,LabAccess::DEVICE_FIXTURE,deviceToken);
+      Audit::log("device_fixture",LabAccess::label(device));
+      result+="\nDevice: "; result+=LabAccess::label(device);
+    }
+  }
+  adminToken=""; deviceToken="";
   if(UI::stopped) result="Stopped.";
   WiFi.disconnect(true,false);
   Audit::log("run",UI::stopped?"stopped":"end");
