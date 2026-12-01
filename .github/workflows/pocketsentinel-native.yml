@@ -1,7 +1,7 @@
-name: Build PocketSentinel TinyML lab firmware
+name: Build PocketSentinel controlled access firmware
 on:
   push:
-    branches: [pocketsentinel-tinyml]
+    branches: [pocketsentinel-controlled-access]
     paths:
       - 'utilities/PocketSentinelNative/**'
       - '.github/workflows/pocketsentinel-native.yml'
@@ -24,11 +24,11 @@ jobs:
       - name: Prepare app binary
         run: |
           mkdir -p output
-          cp utilities/PocketSentinelNative/.pio/build/cardputer-adv/firmware.bin output/PocketSentinel-ADV-TinyML-app.bin
+          cp utilities/PocketSentinelNative/.pio/build/cardputer-adv/firmware.bin output/PocketSentinel-ADV-ControlledAccess-app.bin
           cd output
-          sha256sum PocketSentinel-ADV-TinyML-app.bin > SHA256SUMS.txt
+          sha256sum PocketSentinel-ADV-ControlledAccess-app.bin > SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: PocketSentinel-ADV-TinyML-app
+          name: PocketSentinel-ADV-ControlledAccess-app
           path: output/
           if-no-files-found: error
