@@ -13,6 +13,11 @@ static String cwd = "/";
 static int selected = 0;
 static bool truncated = false;
 static bool details = false;
+static bool editing = false;
+static String filter;
+static String draft;
+static bool mounted = false;
+static int firstVisible = 0;
 static String errorText;
 static const int ROWS = 6;
 
@@ -28,9 +33,11 @@ static String basenameOf(const String& path) {
 static void loadDirectory() {
   items.clear();
   selected = 0;
+  firstVisible = 0;
   details = false;
   truncated = false;
   errorText = "";
+  if (!mounted) { errorText = "SD mount failed: R retry"; return; }
   File root = SD.open(cwd.c_str(), FILE_READ);
   if (!root || !root.isDirectory()) {
     errorText = "Cannot open directory";
@@ -38,14 +45,14 @@ static void loadDirectory() {
     return;
   }
   for (File f = root.openNextFile(); f; f = root.openNextFile()) {
-    if (items.size() >= MAX_ENTRIES) {
-      truncated = true;
-      f.close();
-      break;
-    }
     String name = basenameOf(String(f.name()));
-    if (name.length() && name != "." && name != "..")
+    String lowerName = name;
+    lowerName.toLowerCase();
+    bool match = filter.length() == 0 || f.isDirectory() || lowerName.indexOf(filter) >= 0;
+    if (match && name.length() && name != "." && name != "..") {
+      if (items.size() >= MAX_ENTRIES) { truncated = true; f.close(); break; }
       items.push_back({name, f.isDirectory(), f.size()});
+    }
     f.close();
   }
   root.close();
@@ -65,7 +72,12 @@ static void draw() {
   d.setCursor(3, 3);
   d.print(tail(cwd, 38));
   d.drawFastHLine(0, 15, d.width(), TFT_DARKGREY);
-  if (errorText.length()) {
+  if (editing) {
+    d.setTextColor(TFT_WHITE); d.setCursor(3, 25); d.print("Filter by name or extension:");
+    d.setCursor(3, 43); d.print(tail(draft, 38));
+    d.setCursor(3, 65); d.print("Enter apply, Esc cancel");
+    d.setCursor(3, 80); d.print("Empty = all files");
+  } else if (errorText.length()) {
     d.setTextColor(TFT_WHITE);
     d.setCursor(3, 25); d.print(errorText);
   } else if (details && !items.empty()) {
@@ -78,7 +90,9 @@ static void draw() {
   } else if (items.empty()) {
     d.setTextColor(TFT_WHITE); d.setCursor(3, 25); d.print("(Empty folder)");
   } else {
-    int first = std::max(0, selected - ROWS + 1);
+    if (selected < firstVisible) firstVisible = selected;
+    if (selected >= firstVisible + ROWS) firstVisible = selected - ROWS + 1;
+    int first = firstVisible;
     for (int row = 0; row < ROWS && first + row < (int)items.size(); ++row) {
       int index = first + row, y = 18 + row * 15;
       bool active = index == selected;
@@ -94,18 +108,16 @@ static void draw() {
   d.setCursor(3, 111);
   d.printf("%d/%d%s", items.empty() ? 0 : selected + 1,
            (int)items.size(), truncated ? " (limit)" : "");
-  d.setCursor(3, 124); d.print("W/S move  Enter open  Del back");
+  if (filter.length()) { d.print(" F:"); d.print(tail(filter, 16)); }
+  d.setCursor(3, 124); d.print("W/S Move Enter Open Del Back F Filter");
 }
 void setup() {
   auto cfg = M5.config();
   M5Cardputer.begin(cfg, true);
   M5Cardputer.Display.setRotation(1);
   SPI.begin(40, 39, 14, 12);
-  if (!SD.begin(12, SPI, 10000000)) {
-    errorText = "SD mount failed";
-  } else {
-    loadDirectory();
-  }
+  mounted = SD.begin(12, SPI, 10000000);
+  loadDirectory();
   draw();
 }
 void loop() {
@@ -115,6 +127,17 @@ void loop() {
     return;
   }
   auto& k = M5Cardputer.Keyboard.keysState();
+  if (editing) {
+    if (k.esc) editing = false;
+    else if (k.enter) {
+      filter = draft; filter.toLowerCase(); editing = false; loadDirectory();
+    } else {
+      if ((k.backspace || k.del) && draft.length()) draft.remove(draft.length() - 1);
+      for (char c : k.word) if (c >= 32 && c <= 126 && draft.length() < 48) draft += c;
+      if (k.space && draft.length() < 48 && (k.word.empty() || k.word.back() != ' ')) draft += ' ';
+    }
+    draw(); return;
+  }
   if (k.backspace || k.del || k.esc) {
     if (details) details = false;
     else if (cwd != "/") {
@@ -133,9 +156,9 @@ void loop() {
     for (char c : k.word) {
       if (c == 'w' || c == 'W') delta = -1;
       if (c == 's' || c == 'S') delta = 1;
+      if (c == 'f' || c == 'F') { editing = true; draft = filter; break; }
       if (c == 'r' || c == 'R') {
-        if (SD.begin(12, SPI, 10000000)) loadDirectory();
-        else errorText = "SD mount failed";
+        SD.end(); mounted = SD.begin(12, SPI, 10000000); loadDirectory();
       }
     }
     if (!details && !items.empty())
