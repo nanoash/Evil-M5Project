@@ -1,0 +1,32 @@
+name: SD story inference standalone
+on:
+  push:
+    branches: [sd-story-inference]
+    paths:
+      - 'utilities/SDStoryInference/**'
+      - '.github/workflows/sd-story-inference.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install platformio
+      - run: pio run -d utilities/SDStoryInference -e cardputer-adv
+      - run: |
+          mkdir -p output
+          cp utilities/SDStoryInference/.pio/build/cardputer-adv/firmware.bin output/SDStoryInference-ADV-app.bin
+          cd output
+          sha256sum *.bin > SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SDStoryInference-ADV
+          path: output/
+          if-no-files-found: error
