@@ -1,0 +1,28 @@
+name: Build standalone SD browser
+on:
+  push:
+    branches: [sd-browser-standalone]
+    paths:
+      - 'utilities/StandaloneSDBrowser/**'
+      - '.github/workflows/standalone-sd-browser.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: utilities/StandaloneSDBrowser
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install platformio==6.1.18
+      - run: pio run -d utilities/StandaloneSDBrowser
+      - uses: actions/upload-artifact@v4
+        with:
+          name: standalone-sd-browser-app
+          path: utilities/StandaloneSDBrowser/.pio/build/cardputer-adv/firmware.bin
+          if-no-files-found: error
